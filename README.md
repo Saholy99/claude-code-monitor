@@ -2,6 +2,9 @@
 
 A real-time dashboard that receives HTTP hook events from Claude Code instances and displays them live using Server-Sent Events.
 
+## Motivation 
+
+Claude Code recently introduced HTTP hooks, allowing it to POST event data to a URL at key points during a session — tool calls, session start/end, prompts, and more. This project uses that feature to build a real-time dashboard that monitors multiple Claude Code agents working across different projects from a single screen.
 
 ## Quick Start
 
