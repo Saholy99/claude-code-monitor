@@ -1,31 +1,66 @@
 # Claude Code Monitor
 
-A real-time dashboard that receives HTTP hook events from Claude Code instances and displays them live using Server-Sent Events.
+Claude Code Monitor is a single-page dashboard for Claude Code HTTP hooks. It receives hook payloads over HTTP, keeps them in memory, and streams them to the browser with Server-Sent Events so you can watch multiple sessions live from one screen.
 
-## Motivation 
+## Screenshot
 
-Claude Code recently introduced HTTP hooks, allowing it to POST event data to a URL at key points during a session — tool calls, session start/end, prompts, and more. This project uses that feature to build a real-time dashboard that monitors multiple Claude Code agents working across different projects from a single screen.
+Screenshot placeholder: add a dashboard capture here before recording the demo video.
 
-## Quick Start
+## What It Does
+
+- Accepts hook payloads at `POST /api/hooks`
+- Stores recent events in memory inside the Next.js server process
+- Streams updates to the dashboard over `GET /api/events`
+- Lets you clear the current in-memory history with `POST /api/clear`
+- Shows grouped sessions on the left and a live event feed on the right
+
+## Architecture
+
+```text
+Claude Code instances
+  -> POST /api/hooks
+  -> in-memory store
+  -> SSE broadcast to /api/events
+  -> dashboard at /
+```
+
+Important limitation: this project is intentionally in-memory only. Restarting the Next.js server clears all stored events and connected SSE clients.
+
+## Run Locally
 
 ```bash
 npm install
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) to see the dashboard.
+Open [http://localhost:3000](http://localhost:3000).
 
-## Test with Fake Events
+Useful validation commands:
 
-With the dev server running, send test events:
+```bash
+npm run test
+npm run typecheck
+npm run build
+```
+
+## Test With Fake Events
+
+With the dev server running in one terminal:
 
 ```bash
 ./scripts/test-events.sh
 ```
 
+Expected result in the UI:
+
+- Two sessions appear in the sidebar
+- The sessions are grouped under the same workspace parent path
+- The first session eventually turns inactive after the `Stop` event
+- The feed updates in real time without reloading the page
+
 ## Connect Claude Code
 
-Add this to your Claude Code `settings.json` (at `~/.claude/settings.json` or project-level `.claude/settings.json`):
+Add the following to your Claude Code `settings.json`:
 
 ```json
 {
@@ -42,16 +77,9 @@ Add this to your Claude Code `settings.json` (at `~/.claude/settings.json` or pr
 }
 ```
 
-## Architecture
+## Notes
 
-- **POST `/api/hooks`** - Receives hook events from Claude Code, stores in memory, pushes to SSE clients
-- **GET `/api/events`** - SSE endpoint for the browser dashboard
-- **POST `/api/clear`** - Clears all stored events
-
-All data is in-memory only -- restarting the server clears everything.
-
-## Tech Stack
-
-- Next.js 14 (App Router) + TypeScript
-- Tailwind CSS
-- Server-Sent Events (SSE)
+- `POST /api/hooks` returns `200 {}` for valid events and `400 {}` for malformed payloads.
+- `GET /api/events` sends an initial snapshot, live events, clear events, and keepalive heartbeats.
+- The dashboard keeps newest events at the top and can filter the feed to a single session.
+- This project does not include a database, authentication, settings UI, or any ability to send commands back to Claude Code.

@@ -1,99 +1,91 @@
 "use client";
 
 import { useState } from "react";
-import type { HookEvent } from "@/lib/store";
+import {
+  formatRelativeTime,
+  getEventSummary,
+  type HookEvent,
+} from "@/lib/monitor";
 
 const EVENT_COLORS: Record<string, string> = {
-  SessionStart: "bg-green-500/20 text-green-400 border-green-500/30",
-  SessionEnd: "bg-gray-500/20 text-gray-400 border-gray-500/30",
-  PreToolUse: "bg-blue-500/20 text-blue-400 border-blue-500/30",
-  PostToolUse: "bg-indigo-500/20 text-indigo-400 border-indigo-500/30",
-  Stop: "bg-orange-500/20 text-orange-400 border-orange-500/30",
-  SubagentStop: "bg-amber-500/20 text-amber-400 border-amber-500/30",
-  Notification: "bg-yellow-500/20 text-yellow-400 border-yellow-500/30",
-  UserPromptSubmit: "bg-purple-500/20 text-purple-400 border-purple-500/30",
+  SessionStart: "border-emerald-400/25 bg-emerald-500/10 text-emerald-200",
+  SessionEnd: "border-slate-400/25 bg-slate-500/10 text-slate-300",
+  PreToolUse: "border-sky-400/25 bg-sky-500/10 text-sky-200",
+  PostToolUse: "border-indigo-400/25 bg-indigo-500/10 text-indigo-200",
+  Stop: "border-orange-400/25 bg-orange-500/10 text-orange-200",
+  SubagentStop: "border-amber-400/25 bg-amber-500/10 text-amber-200",
+  Notification: "border-yellow-400/25 bg-yellow-500/10 text-yellow-100",
+  UserPromptSubmit: "border-fuchsia-400/25 bg-fuchsia-500/10 text-fuchsia-200",
 };
 
-function getRelativeTime(isoString: string): string {
-  const diff = Date.now() - new Date(isoString).getTime();
-  const seconds = Math.floor(diff / 1000);
-  if (seconds < 5) return "just now";
-  if (seconds < 60) return `${seconds}s ago`;
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ago`;
-  const hours = Math.floor(minutes / 60);
-  return `${hours}h ago`;
-}
-
-function getSummary(event: HookEvent): string {
-  const p = event.payload;
-  switch (event.eventName) {
-    case "SessionStart":
-      return `Session started (${p.source || "unknown"})`;
-    case "SessionEnd":
-      return `Session ended (${p.reason || "unknown"})`;
-    case "PreToolUse":
-    case "PostToolUse": {
-      const tool = p.tool_name || "unknown";
-      const input = p.tool_input || {};
-      let detail = "";
-      if (input.file_path) detail = input.file_path;
-      else if (input.command) detail = input.command;
-      else if (input.pattern) detail = input.pattern;
-      if (detail.length > 60) detail = detail.substring(0, 57) + "...";
-      return detail ? `${tool}: ${detail}` : tool;
-    }
-    case "Stop":
-      return "Agent stopped";
-    case "SubagentStop":
-      return "Subagent stopped";
-    case "Notification":
-      return p.message || "Notification";
-    case "UserPromptSubmit": {
-      const prompt = p.prompt || "";
-      return prompt.length > 80 ? prompt.substring(0, 77) + "..." : prompt;
-    }
-    default:
-      return event.eventName;
-  }
-}
-
-export default function EventCard({ event }: { event: HookEvent }) {
+export default function EventCard({
+  event,
+  now,
+  isNew,
+}: {
+  event: HookEvent;
+  now: number;
+  isNew: boolean;
+}) {
   const [expanded, setExpanded] = useState(false);
-  const colorClasses = EVENT_COLORS[event.eventName] || "bg-gray-500/20 text-gray-400 border-gray-500/30";
+  const colorClasses =
+    EVENT_COLORS[event.eventName] ||
+    "border-slate-400/20 bg-slate-500/10 text-slate-300";
 
   return (
-    <div
-      className="animate-slide-in border border-gray-700/50 rounded-lg p-3 hover:border-gray-600/50 transition-colors cursor-pointer bg-gray-800/50"
-      onClick={() => setExpanded(!expanded)}
+    <article
+      className={`overflow-hidden rounded-2xl border border-slate-800/80 bg-slate-950/55 shadow-[0_12px_40px_rgba(15,23,42,0.24)] ${
+        isNew ? "animate-slide-in" : ""
+      }`}
     >
-      <div className="flex items-start gap-3">
-        <div className="flex-shrink-0 pt-0.5">
-          <span className="text-xs text-gray-500 font-mono whitespace-nowrap">
-            {getRelativeTime(event.receivedAt)}
+      <button
+        type="button"
+        onClick={() => setExpanded((current) => !current)}
+        aria-expanded={expanded}
+        className="w-full px-4 py-4 text-left transition hover:bg-slate-900/60"
+      >
+        <div className="flex items-start gap-3">
+          <span className="w-16 flex-shrink-0 pt-0.5 font-mono text-xs text-slate-500">
+            {formatRelativeTime(event.receivedAt, now)}
           </span>
-        </div>
-        <div className="flex-shrink-0">
-          <span className={`inline-block text-xs font-medium px-2 py-0.5 rounded border ${colorClasses}`}>
+
+          <span
+            className={`flex-shrink-0 rounded-full border px-2 py-1 text-[11px] font-medium ${colorClasses}`}
+          >
             {event.eventName}
           </span>
+
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-mono text-sm text-slate-200">
+              {getEventSummary(event)}
+            </p>
+            <p className="mt-1 truncate font-mono text-xs text-slate-500">
+              {event.cwd}
+            </p>
+          </div>
+
+          <span className="flex-shrink-0 text-xs text-slate-500">
+            {expanded ? "Hide" : "Show"}
+          </span>
         </div>
-        <div className="flex-1 min-w-0">
-          <p className="text-sm text-gray-300 font-mono truncate">
-            {getSummary(event)}
-          </p>
-        </div>
-        <div className="flex-shrink-0 text-gray-600 text-xs">
-          {expanded ? "▲" : "▼"}
-        </div>
-      </div>
-      {expanded && (
-        <div className="mt-3 pt-3 border-t border-gray-700/50">
-          <pre className="text-xs text-gray-400 font-mono overflow-x-auto whitespace-pre-wrap break-all bg-gray-900/50 rounded p-3">
+      </button>
+
+      {expanded ? (
+        <div className="border-t border-slate-800/80 px-4 py-4">
+          <div className="mb-3 flex flex-wrap gap-2 text-[11px] text-slate-500">
+            <span className="rounded-full bg-slate-900 px-2 py-1 font-mono">
+              {event.sessionId}
+            </span>
+            <span className="rounded-full bg-slate-900 px-2 py-1 font-mono">
+              {new Date(event.receivedAt).toLocaleString()}
+            </span>
+          </div>
+
+          <pre className="overflow-x-auto rounded-2xl border border-slate-800 bg-slate-950 p-4 text-xs text-slate-300">
             {JSON.stringify(event.payload, null, 2)}
           </pre>
         </div>
-      )}
-    </div>
+      ) : null}
+    </article>
   );
 }

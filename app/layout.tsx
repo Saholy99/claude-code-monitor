@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Claude Code Monitor",
-  description: "Real-time hook event dashboard for Claude Code",
+  description: "Real-time hook event dashboard for Claude Code HTTP hooks",
 };
 
 export default function RootLayout({

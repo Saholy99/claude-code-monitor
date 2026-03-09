@@ -1,102 +1,100 @@
 "use client";
 
-import type { HookEvent } from "@/lib/store";
-
-type Session = {
-  sessionId: string;
-  cwd: string;
-  projectName: string;
-  eventCount: number;
-  isActive: boolean;
-};
-
-function buildSessions(events: HookEvent[]): Session[] {
-  const map = new Map<string, Session>();
-
-  for (const event of events) {
-    let session = map.get(event.sessionId);
-    if (!session) {
-      const parts = event.cwd.split("/");
-      session = {
-        sessionId: event.sessionId,
-        cwd: event.cwd,
-        projectName: parts[parts.length - 1] || event.cwd,
-        eventCount: 0,
-        isActive: true,
-      };
-      map.set(event.sessionId, session);
-    }
-    session.eventCount++;
-    if (event.eventName === "SessionEnd" || event.eventName === "Stop") {
-      session.isActive = false;
-    }
-  }
-
-  return Array.from(map.values());
-}
+import type { SessionGroup } from "@/lib/monitor";
 
 export default function SessionList({
-  events,
+  sessionGroups,
   selectedSession,
   onSelectSession,
 }: {
-  events: HookEvent[];
+  sessionGroups: SessionGroup[];
   selectedSession: string | null;
   onSelectSession: (sessionId: string | null) => void;
 }) {
-  const sessions = buildSessions(events);
-  const activeSessions = sessions.filter((s) => s.isActive).length;
+  const totalSessions = sessionGroups.reduce(
+    (count, group) => count + group.sessionCount,
+    0
+  );
+  const activeSessions = sessionGroups.reduce(
+    (count, group) => count + group.activeCount,
+    0
+  );
 
   return (
-    <div className="w-72 border-r border-gray-700/50 flex flex-col h-full bg-gray-850">
-      <div className="p-3 border-b border-gray-700/50">
-        <h2 className="text-sm font-semibold text-gray-300">Sessions</h2>
-        <p className="text-xs text-gray-500 mt-1">
-          {activeSessions} active / {sessions.length} total
+    <aside className="flex h-full w-80 flex-col border-r border-slate-800/80 bg-slate-950/70">
+      <div className="border-b border-slate-800/80 px-4 py-4">
+        <h2 className="text-sm font-semibold text-slate-200">Sessions</h2>
+        <p className="mt-1 text-xs text-slate-500">
+          {activeSessions} active / {totalSessions} total
         </p>
       </div>
+
       <div className="flex-1 overflow-y-auto">
         <button
+          type="button"
           onClick={() => onSelectSession(null)}
-          className={`w-full text-left px-3 py-2.5 text-sm border-b border-gray-700/30 transition-colors ${
+          className={`flex w-full items-center justify-between border-b border-slate-800/70 px-4 py-3 text-left transition ${
             selectedSession === null
-              ? "bg-gray-700/50 text-white"
-              : "text-gray-400 hover:bg-gray-800/50"
+              ? "bg-slate-900 text-slate-50"
+              : "text-slate-400 hover:bg-slate-900/70 hover:text-slate-200"
           }`}
         >
-          All Sessions
+          <span className="text-sm font-medium">All Sessions</span>
+          <span className="text-xs text-slate-500">{totalSessions}</span>
         </button>
-        {sessions.map((session) => (
-          <button
-            key={session.sessionId}
-            onClick={() => onSelectSession(session.sessionId)}
-            className={`w-full text-left px-3 py-2.5 border-b border-gray-700/30 transition-colors ${
-              selectedSession === session.sessionId
-                ? "bg-gray-700/50 text-white"
-                : "text-gray-400 hover:bg-gray-800/50"
-            }`}
-          >
-            <div className="flex items-center gap-2">
-              <span
-                className={`inline-block w-2 h-2 rounded-full flex-shrink-0 ${
-                  session.isActive ? "bg-green-400" : "bg-gray-600"
-                }`}
-              />
-              <span className="text-sm font-medium truncate">
-                {session.projectName}
-              </span>
-            </div>
-            <div className="flex items-center justify-between mt-1 ml-4">
-              <span className="text-xs font-mono text-gray-600 truncate">
-                {session.sessionId.substring(0, 12)}...
-              </span>
-              <span className="text-xs text-gray-600">
-                {session.eventCount} events
-              </span>
-            </div>
-          </button>
-        ))}
+
+        {sessionGroups.length === 0 ? (
+          <div className="px-4 py-6 text-sm text-slate-500">
+            No sessions yet. Send a few hooks to populate the dashboard.
+          </div>
+        ) : (
+          sessionGroups.map((group) => (
+            <section key={group.groupKey} className="border-b border-slate-900/80">
+              <div className="border-b border-slate-900/80 bg-slate-950/90 px-4 py-2">
+                <p className="truncate text-[11px] uppercase tracking-[0.18em] text-slate-500">
+                  Workspace
+                </p>
+                <p className="mt-1 truncate font-mono text-xs text-slate-400">
+                  {group.groupLabel}
+                </p>
+              </div>
+
+              {group.sessions.map((session) => (
+                <button
+                  key={session.sessionId}
+                  type="button"
+                  onClick={() => onSelectSession(session.sessionId)}
+                  className={`w-full border-b border-slate-900/70 px-4 py-3 text-left transition last:border-b-0 ${
+                    selectedSession === session.sessionId
+                      ? "bg-slate-900/90 text-slate-50"
+                      : "text-slate-400 hover:bg-slate-900/60 hover:text-slate-200"
+                  }`}
+                  title={session.cwd}
+                >
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`h-2.5 w-2.5 rounded-full ${
+                        session.isActive ? "bg-emerald-400" : "bg-slate-600"
+                      }`}
+                    />
+                    <span className="truncate text-sm font-medium">
+                      {session.projectName}
+                    </span>
+                  </div>
+                  <div className="mt-1 flex items-center justify-between gap-2 pl-4">
+                    <span className="truncate font-mono text-xs text-slate-500">
+                      {session.sessionId.slice(0, 12)}...
+                    </span>
+                    <span className="text-xs text-slate-500">
+                      {session.eventCount} events
+                    </span>
+                  </div>
+                </button>
+              ))}
+            </section>
+          ))
+        )}
       </div>
-    </div>
+    </aside>
   );
 }

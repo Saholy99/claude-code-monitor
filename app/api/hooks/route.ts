@@ -1,16 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
-import { addEvent, generateId, type HookEvent } from "@/lib/store";
+import { type HookEvent, isValidHookPayload } from "@/lib/monitor";
+import { addEvent } from "@/lib/store";
 
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
+    if (!isValidHookPayload(body)) {
+      return NextResponse.json({}, { status: 400 });
+    }
 
     const event: HookEvent = {
-      id: generateId(),
+      id: crypto.randomUUID(),
       receivedAt: new Date().toISOString(),
-      sessionId: body.session_id || "unknown",
-      eventName: body.hook_event_name || "Unknown",
-      cwd: body.cwd || "",
+      sessionId: body.session_id,
+      eventName: body.hook_event_name,
+      cwd: body.cwd,
       payload: body,
     };
 

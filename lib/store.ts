@@ -1,17 +1,8 @@
-// In-memory event store and SSE client management
-
-export type HookEvent = {
-  id: string;
-  receivedAt: string;
-  sessionId: string;
-  eventName: string;
-  cwd: string;
-  payload: Record<string, any>;
-};
+import { encodeSSEMessage, type HookEvent, type MonitorStreamMessage } from "@/lib/monitor";
 
 type SSEClient = {
   id: string;
-  controller: ReadableStreamDefaultController;
+  controller: ReadableStreamDefaultController<Uint8Array>;
 };
 
 type Store = {
@@ -40,15 +31,15 @@ export function addEvent(event: HookEvent): void {
   if (store.events.length > 1000) {
     store.events = store.events.slice(0, 1000);
   }
-  broadcast(event);
+  broadcast({ type: "event", event });
 }
 
 export function clearEvents(): void {
   store.events = [];
-  broadcastRaw({ type: "clear" });
+  broadcast({ type: "clear" });
 }
 
-export function addSSEClient(controller: ReadableStreamDefaultController): string {
+export function addSSEClient(controller: ReadableStreamDefaultController<Uint8Array>): string {
   const id = String(++store.clientIdCounter);
   store.sseClients.push({ id, controller });
   return id;
@@ -58,10 +49,15 @@ export function removeSSEClient(id: string): void {
   store.sseClients = store.sseClients.filter((c) => c.id !== id);
 }
 
-function broadcast(event: HookEvent): void {
-  const data = `data: ${JSON.stringify(event)}\n\n`;
-  const encoder = new TextEncoder();
-  const encoded = encoder.encode(data);
+export function createSSEChunk(
+  message: MonitorStreamMessage,
+  options: { retryMs?: number } = {}
+): Uint8Array {
+  return encodeSSEMessage(message, options);
+}
+
+function broadcast(message: MonitorStreamMessage): void {
+  const encoded = createSSEChunk(message);
   store.sseClients = store.sseClients.filter((client) => {
     try {
       client.controller.enqueue(encoded);
@@ -70,22 +66,4 @@ function broadcast(event: HookEvent): void {
       return false;
     }
   });
-}
-
-function broadcastRaw(msg: Record<string, any>): void {
-  const data = `data: ${JSON.stringify(msg)}\n\n`;
-  const encoder = new TextEncoder();
-  const encoded = encoder.encode(data);
-  store.sseClients = store.sseClients.filter((client) => {
-    try {
-      client.controller.enqueue(encoded);
-      return true;
-    } catch {
-      return false;
-    }
-  });
-}
-
-export function generateId(): string {
-  return Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
 }

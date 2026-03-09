@@ -1,8 +1,10 @@
 #!/bin/bash
+set -euo pipefail
+
 URL="http://localhost:3000/api/hooks"
 
 # Fake SessionStart
-curl -s -X POST $URL -H "Content-Type: application/json" -d '{
+curl -fsS -X POST "$URL" -H "Content-Type: application/json" -d '{
   "session_id": "test-session-1",
   "hook_event_name": "SessionStart",
   "source": "startup",
@@ -14,7 +16,7 @@ echo " <- SessionStart (session 1)"
 sleep 1
 
 # Fake PreToolUse (Bash)
-curl -s -X POST $URL -H "Content-Type: application/json" -d '{
+curl -fsS -X POST "$URL" -H "Content-Type: application/json" -d '{
   "session_id": "test-session-1",
   "hook_event_name": "PreToolUse",
   "tool_name": "Bash",
@@ -27,7 +29,7 @@ echo " <- PreToolUse (Bash)"
 sleep 1
 
 # Fake PostToolUse (Write)
-curl -s -X POST $URL -H "Content-Type: application/json" -d '{
+curl -fsS -X POST "$URL" -H "Content-Type: application/json" -d '{
   "session_id": "test-session-1",
   "hook_event_name": "PostToolUse",
   "tool_name": "Write",
@@ -41,7 +43,7 @@ echo " <- PostToolUse (Write)"
 sleep 0.5
 
 # Second session
-curl -s -X POST $URL -H "Content-Type: application/json" -d '{
+curl -fsS -X POST "$URL" -H "Content-Type: application/json" -d '{
   "session_id": "test-session-2",
   "hook_event_name": "SessionStart",
   "source": "startup",
@@ -52,7 +54,7 @@ echo " <- SessionStart (session 2)"
 
 sleep 1
 
-curl -s -X POST $URL -H "Content-Type: application/json" -d '{
+curl -fsS -X POST "$URL" -H "Content-Type: application/json" -d '{
   "session_id": "test-session-2",
   "hook_event_name": "UserPromptSubmit",
   "prompt": "Fix the CSS layout bug on the homepage",
@@ -64,7 +66,7 @@ echo " <- UserPromptSubmit"
 sleep 1
 
 # Stop first session
-curl -s -X POST $URL -H "Content-Type: application/json" -d '{
+curl -fsS -X POST "$URL" -H "Content-Type: application/json" -d '{
   "session_id": "test-session-1",
   "hook_event_name": "Stop",
   "stop_hook_active": false,

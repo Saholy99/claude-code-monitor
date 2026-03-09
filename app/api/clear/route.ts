@@ -3,5 +3,5 @@ import { clearEvents } from "@/lib/store";
 
 export async function POST() {
   clearEvents();
-  return NextResponse.json({ cleared: true });
+  return NextResponse.json({});
 }
